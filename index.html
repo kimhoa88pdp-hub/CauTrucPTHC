@@ -1,0 +1,535 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cấu Trúc Phân Tử - 3D/2D Viewer</title>
+  <script src="https://3dmol.csb.pitt.edu/build/3Dmol-min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #060913;
+      color: #fff;
+      font-family: Arial, Helvetica, sans-serif;
+      padding: 10px;
+    }
+    .app {
+      max-width: 820px;
+      margin: 0 auto;
+      background: linear-gradient(180deg, #071022 0%, #050910 100%);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,.35);
+    }
+    h1 {
+      margin: 0 0 14px;
+      text-align: center;
+      font-size: 28px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 112px 1fr 64px 64px;
+      gap: 10px;
+      align-items: center;
+    }
+    select, input, button {
+      height: 56px;
+      border: none;
+      border-radius: 14px;
+      background: #151c30;
+      color: #fff;
+      padding: 0 14px;
+      font-size: 18px;
+      outline: none;
+    }
+    input::placeholder { color: #99a7c5; }
+    button {
+      cursor: pointer;
+      font-size: 26px;
+    }
+    button:hover { background: #202a47; }
+
+    .examples {
+      text-align: center;
+      margin: 12px 0 14px;
+      color: #5cb1ff;
+      font-size: 16px;
+    }
+    .examples span {
+      cursor: pointer;
+      margin: 0 7px;
+    }
+    .examples span:hover {
+      text-decoration: underline;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .tab {
+      height: 52px;
+      border-radius: 14px;
+      background: #151c30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .tab.active {
+      background: #5ea6e8;
+      color: #000;
+    }
+
+    .isomerBar {
+      display: flex;
+      justify-content: center;
+      gap: 22px;
+      align-items: center;
+      margin: 2px 0 10px;
+      color: #d8e3f8;
+      font-size: 18px;
+    }
+    .isomerBtn {
+      cursor: pointer;
+      opacity: .9;
+    }
+    .isomerBtn.active {
+      color: #5ea6e8;
+      font-weight: 700;
+    }
+
+    .message {
+      display: none;
+      max-width: 520px;
+      margin: 10px auto 12px;
+      padding: 12px 16px;
+      border-radius: 18px;
+      text-align: center;
+      background: #38c96c;
+      color: #ff5f5f;
+      font-size: 18px;
+      line-height: 1.45;
+    }
+
+    .viewerWrap {
+      min-height: 500px;
+      background: #000;
+      border-radius: 22px;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #viewer3d, #viewer2d {
+      width: 100%;
+      height: 500px;
+      display: none;
+    }
+    #viewer2d {
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    #viewer2d img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 1px rgba(255,255,255,.06));
+    }
+    .placeholder {
+      color: #9cb0d9;
+      font-size: 22px;
+      text-align: center;
+      padding: 26px;
+    }
+
+    .footerInfo {
+      margin-top: 14px;
+      padding: 0 2px;
+    }
+    .compoundName {
+      color: #4ca8ff;
+      font-weight: 800;
+      font-size: 22px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      letter-spacing: .5px;
+      word-break: break-word;
+    }
+    .infoRow {
+      color: #bcc8df;
+      font-size: 17px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 24px;
+      word-break: break-word;
+    }
+    .infoRow strong {
+      color: #dfe8f7;
+      font-weight: 600;
+    }
+
+    @media (max-width: 720px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+      h1 { font-size: 24px; }
+      .tab { font-size: 18px; }
+      .viewerWrap, #viewer3d, #viewer2d { min-height: 430px; height: 430px; }
+      .infoRow { font-size: 16px; gap: 10px 16px; }
+      .compoundName { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Cấu Trúc Phân Tử - 3D/2D Viewer</h1>
+
+    <div class="controls">
+      <select id="inputType">
+        <option value="name">Tên</option>
+        <option value="smiles">SMILES</option>
+        <option value="auto">Tự động</option>
+      </select>
+
+      <input id="moleculeInput" type="text" placeholder="Nhập tên chất hoặc SMILES..." />
+
+      <button id="searchBtn" title="Tìm kiếm">🔍</button>
+      <button id="resetBtn" title="Đặt lại">↺</button>
+    </div>
+
+    <div class="examples">
+      <span onclick="fillExample('methane')">methane</span> |
+      <span onclick="fillExample('ethanol')">ethanol</span> |
+      <span onclick="fillExample('benzene')">benzene</span> |
+      <span onclick="fillExample('but-2-ene')">but-2-ene</span>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" id="tab3d">3D</div>
+      <div class="tab" id="tab2d">2D</div>
+    </div>
+
+    <div class="isomerBar">
+      <span class="isomerBtn active" id="cisBtn">Cis</span>
+      <span class="isomerBtn" id="transBtn">Trans</span>
+    </div>
+
+    <div class="message" id="messageBox"></div>
+
+    <div class="viewerWrap">
+      <div id="viewer3d"></div>
+      <div id="viewer2d"></div>
+      <div id="emptyState" class="placeholder">
+        Nhập tên chất hoặc SMILES rồi bấm kính lúp
+      </div>
+    </div>
+
+    <div class="footerInfo">
+      <div class="compoundName" id="compoundName">-</div>
+      <div class="infoRow">
+        <div><strong>SMILES:</strong> <span id="smilesText">-</span></div>
+        <div><strong>Số nguyên tử:</strong> <span id="atomCountText">-</span></div>
+        <div><strong>Phân tử khối:</strong> <span id="mwText">-</span></div>
+        <div><strong>Đồng phân:</strong> <span id="isomerText">-</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let viewer = null;
+    let currentView = "3d";
+    let currentData = null;
+    let currentIsomer = "cis";
+
+    const inputEl = document.getElementById("moleculeInput");
+    const inputTypeEl = document.getElementById("inputType");
+    const messageBox = document.getElementById("messageBox");
+    const viewer3d = document.getElementById("viewer3d");
+    const viewer2d = document.getElementById("viewer2d");
+    const emptyState = document.getElementById("emptyState");
+    const tab3d = document.getElementById("tab3d");
+    const tab2d = document.getElementById("tab2d");
+    const cisBtn = document.getElementById("cisBtn");
+    const transBtn = document.getElementById("transBtn");
+
+    const compoundNameEl = document.getElementById("compoundName");
+    const smilesTextEl = document.getElementById("smilesText");
+    const atomCountTextEl = document.getElementById("atomCountText");
+    const mwTextEl = document.getElementById("mwText");
+    const isomerTextEl = document.getElementById("isomerText");
+
+    function showMessage(text) {
+      messageBox.textContent = text;
+      messageBox.style.display = "block";
+    }
+
+    function hideMessage() {
+      messageBox.textContent = "";
+      messageBox.style.display = "none";
+    }
+
+    function showEmptyState() {
+      emptyState.style.display = "block";
+      viewer3d.style.display = "none";
+      viewer2d.style.display = "none";
+      viewer3d.innerHTML = "";
+      viewer2d.innerHTML = "";
+    }
+
+    function hideEmptyState() {
+      emptyState.style.display = "none";
+    }
+
+    function setActiveTab(view) {
+      currentView = view;
+      tab3d.classList.toggle("active", view === "3d");
+      tab2d.classList.toggle("active", view === "2d");
+      if (!currentData) return;
+      if (view === "3d") {
+        viewer3d.style.display = "block";
+        viewer2d.style.display = "none";
+      } else {
+        viewer2d.style.display = "flex";
+        viewer3d.style.display = "none";
+      }
+    }
+
+    function setIsomer(isomer) {
+      currentIsomer = isomer;
+      cisBtn.classList.toggle("active", isomer === "cis");
+      transBtn.classList.toggle("active", isomer === "trans");
+      if (currentData) {
+        isomerTextEl.textContent = detectIsomerLabel(currentData.title, currentData.smiles);
+      }
+    }
+
+    function fillExample(value) {
+      inputEl.value = value;
+      handleSearch();
+    }
+
+    async function fetchJson(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Không tìm thấy dữ liệu.");
+      return await res.json();
+    }
+
+    function looksLikeFormula(text) {
+      return /^([A-Z][a-z]?\d*)+$/.test(text);
+    }
+
+    function looksLikeSmiles(text) {
+      return /[=#()\\/[\\]@+\-]/.test(text);
+    }
+
+    async function resolveCIDByName(text) {
+      const data = await fetchJson(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(text)}/cids/JSON`);
+      const cid = data?.IdentifierList?.CID?.[0];
+      if (!cid) throw new Error("Không tìm thấy chất theo tên.");
+      return cid;
+    }
+
+    async function resolveCIDBySmiles(text) {
+      const data = await fetchJson(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/${encodeURIComponent(text)}/cids/JSON`);
+      const cid = data?.IdentifierList?.CID?.[0];
+      if (!cid) throw new Error("Không tìm thấy chất theo SMILES.");
+      return cid;
+    }
+
+    async function resolveCIDByFormula(text) {
+      const data = await fetchJson(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/fastformula/${encodeURIComponent(text)}/cids/JSON`);
+      const cid = data?.IdentifierList?.CID?.[0];
+      if (!cid) throw new Error("Không tìm thấy chất theo công thức.");
+      return cid;
+    }
+
+    async function resolveCID(query, mode) {
+      const text = query.trim();
+
+      if (mode === "name") return await resolveCIDByName(text);
+      if (mode === "smiles") return await resolveCIDBySmiles(text);
+
+      try { return await resolveCIDByName(text); } catch {}
+      if (looksLikeFormula(text)) {
+        try { return await resolveCIDByFormula(text); } catch {}
+      }
+      if (looksLikeSmiles(text)) {
+        try { return await resolveCIDBySmiles(text); } catch {}
+      }
+      try { return await resolveCIDByFormula(text); } catch {}
+      try { return await resolveCIDBySmiles(text); } catch {}
+      throw new Error("Không tìm thấy chất. Hãy thử tên tiếng Anh, công thức hoặc SMILES.");
+    }
+
+    async function getCompoundData(cid) {
+      const url = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/property/Title,CanonicalSMILES,MolecularFormula,MolecularWeight/JSON`;
+      const data = await fetchJson(url);
+      const item = data?.PropertyTable?.Properties?.[0];
+      if (!item) throw new Error("Không lấy được thông tin phân tử.");
+      return {
+        cid,
+        title: item.Title || "-",
+        smiles: item.CanonicalSMILES || "-",
+        formula: item.MolecularFormula || "-",
+        molecularWeight: item.MolecularWeight ?? "-"
+      };
+    }
+
+    function countAtomsFromFormula(formula) {
+      if (!formula || formula === "-") return "-";
+      const tokens = formula.match(/[A-Z][a-z]?\d*/g);
+      if (!tokens) return "-";
+      let total = 0;
+      for (const token of tokens) {
+        const m = token.match(/^([A-Z][a-z]?)(\d*)$/);
+        if (!m) continue;
+        total += m[2] ? parseInt(m[2], 10) : 1;
+      }
+      return total;
+    }
+
+    function formatMolecularWeight(value) {
+      if (value === "-" || value == null) return "-";
+      const n = Number(value);
+      if (Number.isNaN(n)) return String(value);
+      return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.00$/, "");
+    }
+
+    function detectIsomerLabel(title, smiles) {
+      const s = `${title} ${smiles}`.toLowerCase();
+      if (/\btrans\b/.test(s)) return "trans";
+      if (/\bcis\b/.test(s)) return "cis";
+      if (/[\\/]/.test(smiles || "")) return "hình học";
+      return "không rõ";
+    }
+
+    async function render3D(cid) {
+      hideEmptyState();
+      viewer2d.style.display = "none";
+      viewer3d.style.display = "block";
+      viewer3d.innerHTML = "";
+
+      viewer = $3Dmol.createViewer("viewer3d", { backgroundColor: "black" });
+
+      return new Promise((resolve, reject) => {
+        try {
+          $3Dmol.download("cid:" + cid, viewer, {}, function() {
+            try {
+              viewer.setStyle({}, { stick: { radius: 0.18 }, sphere: { scale: 0.30 } });
+              viewer.zoomTo();
+              viewer.render();
+              resolve();
+            } catch (err) {
+              reject(err);
+            }
+          });
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function render2D(cid) {
+      hideEmptyState();
+      viewer3d.style.display = "none";
+      viewer2d.style.display = "flex";
+      viewer2d.innerHTML = "Đang tải...";
+
+      const img = new Image();
+      img.alt = "2D structure";
+      img.onload = function() {
+        viewer2d.innerHTML = "";
+        viewer2d.appendChild(img);
+      };
+      img.onerror = function() {
+        viewer2d.innerHTML = "Không tải được hình 2D.";
+      };
+      img.src = `https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/${cid}/PNG?image_size=large`;
+    }
+
+    async function updateView() {
+      if (!currentData) return;
+      if (currentView === "3d") {
+        await render3D(currentData.cid);
+      } else {
+        await render2D(currentData.cid);
+      }
+    }
+
+    async function handleSearch() {
+      hideMessage();
+      const raw = inputEl.value.trim();
+      if (!raw) {
+        showMessage("Vui lòng nhập tên chất hoặc SMILES.");
+        return;
+      }
+
+      try {
+        const cid = await resolveCID(raw, inputTypeEl.value);
+        const data = await getCompoundData(cid);
+        currentData = data;
+
+        compoundNameEl.textContent = (data.title || "-").toUpperCase();
+        smilesTextEl.textContent = data.smiles || "-";
+        atomCountTextEl.textContent = countAtomsFromFormula(data.formula);
+        mwTextEl.textContent = formatMolecularWeight(data.molecularWeight);
+        isomerTextEl.textContent = detectIsomerLabel(data.title, data.smiles);
+
+        await updateView();
+      } catch (err) {
+        console.error(err);
+        showMessage(err.message || "Có lỗi xảy ra khi tìm kiếm.");
+      }
+    }
+
+    function resetApp() {
+      inputEl.value = "";
+      currentData = null;
+      hideMessage();
+      compoundNameEl.textContent = "-";
+      smilesTextEl.textContent = "-";
+      atomCountTextEl.textContent = "-";
+      mwTextEl.textContent = "-";
+      isomerTextEl.textContent = "-";
+      setActiveTab("3d");
+      setIsomer("cis");
+      showEmptyState();
+    }
+
+    tab3d.addEventListener("click", async () => {
+      setActiveTab("3d");
+      if (currentData) await render3D(currentData.cid);
+    });
+
+    tab2d.addEventListener("click", async () => {
+      setActiveTab("2d");
+      if (currentData) await render2D(currentData.cid);
+    });
+
+    cisBtn.addEventListener("click", () => setIsomer("cis"));
+    transBtn.addEventListener("click", () => setIsomer("trans"));
+
+    document.getElementById("searchBtn").addEventListener("click", handleSearch);
+    document.getElementById("resetBtn").addEventListener("click", resetApp);
+
+    inputEl.addEventListener("keydown", e => {
+      if (e.key === "Enter") handleSearch();
+    });
+
+    resetApp();
+  </script>
+</body>
+</html>
